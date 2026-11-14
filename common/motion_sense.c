@@ -1142,8 +1142,34 @@ static enum ec_status host_cmd_motion_sense(struct host_cmd_handler_args *args)
 	case MOTIONSENSE_CMD_INFO:
 		sensor = host_sensor_id_to_motion_sensor(
 			in->sensor_odr.sensor_num);
-		if (sensor == NULL)
+		if (sensor == NULL) {
+			/*
+			 * Compatibility shim for hosts that abort sensor
+			 * enumeration on the first INFO failure (notably
+			 * CoolStar crossensors on Windows). In-range slots that
+			 * are inactive or not ready get a benign placeholder
+			 * type instead of EC_RES_INVALID_PARAM. Linux skips
+			 * unknown types; other motion-sense commands are
+			 * unchanged.
+			 */
+			if (in->sensor_odr.sensor_num < motion_sensor_count) {
+				memset(out, 0, sizeof(*out));
+				out->info.type = MOTIONSENSE_TYPE_MAX;
+				if (args->version < 3)
+					args->response_size =
+						sizeof(out->info);
+				if (args->version >= 3) {
+					out->info_3.type = MOTIONSENSE_TYPE_MAX;
+					args->response_size =
+						sizeof(out->info_3);
+				}
+				if (args->version >= 4)
+					args->response_size =
+						sizeof(out->info_4);
+				break;
+			}
 			return EC_RES_INVALID_PARAM;
+		}
 
 		if (IS_ENABLED(CONFIG_GESTURE_HOST_DETECTION) &&
 		    MOTION_SENSE_ACTIVITY_SENSOR_ID >= 0 &&
