@@ -352,9 +352,9 @@ static void board_charge_manager_init(void)
 	}
 
 	/* Initialize the power source supplier */
-	port = pd_snk_is_vbus_provided(CHARGE_PORT_TYPEC0) ?
-		       CHARGE_PORT_TYPEC0 :
-		       CHARGE_PORT_TYPEC1;
+	port = pd_snk_is_vbus_provided(CHARGE_PORT_TYPEC1) ?
+		       CHARGE_PORT_TYPEC1 :
+		       CHARGE_PORT_TYPEC0;
 	CPRINTUSB("Power source is p%d (%s)", port,
 		  port == CHARGE_PORT_TYPEC0 ? "USB-C0" : "USB-C1");
 	typec_set_input_current_limit(port, 3000, 5000);
