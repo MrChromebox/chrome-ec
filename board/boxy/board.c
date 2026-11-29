@@ -264,6 +264,7 @@ void board_pd_vconn_ctrl(int port, enum usbpd_cc_pin cc_pin, int enabled)
 int board_set_active_charge_port(int port)
 {
 	const int active_port = charge_manager_get_active_charge_port();
+	static int initialized;
 	int i;
 
 	CPRINTUSB("Requested charge port change to %d", port);
@@ -280,6 +281,19 @@ int board_set_active_charge_port(int port)
 		return EC_ERROR_INVAL;
 	}
 
+	/*
+	 * After sysjump, charge_manager's state is reset but the PPC sink path
+	 * is still enabled on the port powering the board. Accept the first
+	 * call without touching FETs so we do not cut our own input.
+	 */
+	if (!initialized &&
+	    (system_get_reset_flags() & EC_RESET_FLAG_SYSJUMP)) {
+		initialized = 1;
+		CPRINTUSB("Charge port p%d (sysjump)", port);
+		return EC_SUCCESS;
+	}
+	initialized = 1;
+
 	if (!chipset_in_state(CHIPSET_STATE_ANY_OFF)) {
 		if (charge_manager_get_active_charge_port() != CHARGE_PORT_NONE)
 			/* Change is only permitted while the system is off */
@@ -289,10 +303,13 @@ int board_set_active_charge_port(int port)
 		 * Current setting is no charge port but the AP is on, so the
 		 * charge manager is out of sync (probably because we're
 		 * reinitializing after sysjump). Reject requests that aren't
-		 * in sync with our outputs.
+		 * in sync with our outputs: only accept the port that still
+		 * has VBUS present.
 		 */
-
-		/* TODO: add this part after two type-c function is finished. */
+		if (!pd_snk_is_vbus_provided(port)) {
+			CPRINTUSB("Skip p%d, VBUS not present", port);
+			return EC_ERROR_INVAL;
+		}
 	}
 
 	CPRINTUSB("New charger p%d", port);
