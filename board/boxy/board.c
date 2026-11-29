@@ -214,14 +214,54 @@ __override void board_power_5v_enable(int enable)
 	 */
 }
 
+/*
+ * Non-active Type-C ports only request vSafe5V, so a capable PD supply on the
+ * other port may never outrank a 15 W seed/SuzyQ on the active port. When the
+ * active limit is below the AP power-on threshold, try the other port (same
+ * effect as ectool chargeoverride) so it can request a higher PDO.
+ */
+#define TRY_OTHER_CHARGE_PORT_DELAY_MS 500
+
+static void try_other_charge_port(void)
+{
+	int active = charge_manager_get_active_charge_port();
+	int other;
+
+	if (active != CHARGE_PORT_TYPEC0 && active != CHARGE_PORT_TYPEC1)
+		return;
+
+	other = (active == CHARGE_PORT_TYPEC0) ? CHARGE_PORT_TYPEC1 :
+						 CHARGE_PORT_TYPEC0;
+
+	if (charge_manager_get_override() == other)
+		return;
+
+	if (!pd_snk_is_vbus_provided(other) || board_vbus_source_enabled(other))
+		return;
+
+	CPRINTUSB("Insufficient power on p%d, try p%d", active, other);
+	charge_manager_set_override(other);
+}
+DECLARE_DEFERRED(try_other_charge_port);
+
 void board_set_charge_limit(int port, int supplier, int charge_ma, int max_ma,
 			    int charge_mv)
 {
 	int insufficient_power =
 		(charge_ma * charge_mv) <
 		(CONFIG_CHARGER_MIN_POWER_MW_FOR_POWER_ON * 1000);
+
 	/* TODO(b/259467280) blink LED on error */
-	(void)insufficient_power;
+
+	if (insufficient_power) {
+		hook_call_deferred(&try_other_charge_port_data,
+				   TRY_OTHER_CHARGE_PORT_DELAY_MS * MSEC);
+		return;
+	}
+
+	hook_call_deferred(&try_other_charge_port_data, -1);
+	if (charge_manager_get_override() != OVERRIDE_OFF)
+		charge_manager_set_override(OVERRIDE_OFF);
 }
 
 int board_vbus_source_enabled(int port)
