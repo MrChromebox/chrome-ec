@@ -4149,12 +4149,13 @@ static void pe_snk_hard_reset_entry(int port)
 	 * performing the HardReset.  It might be that this port was our active
 	 * charge port.
 	 *
-	 * Note: On systems without batteries (ex. chromeboxes), it's preferable
-	 * to brown out rather than leave the port only semi-functional for a
-	 * customer.  For systems which should have a battery, this condition is
-	 * not expected to be encountered by a customer.
+	 * battery_is_present() returns BP_NO when CONFIG_BATTERY is disabled
+	 * (e.g. USB-C-only chromeboxes), so this also covers boards with no
+	 * battery support.  Without this guard a late RO->RW sysjump after RO
+	 * negotiated a contract waits for Source Caps that never arrive and
+	 * Hard Resets, browning out the board.
 	 */
-	if (IS_ENABLED(CONFIG_BATTERY) && (battery_is_present() == BP_NO) &&
+	if (battery_is_present() == BP_NO &&
 	    IS_ENABLED(CONFIG_CHARGE_MANAGER) &&
 	    ((port == charge_manager_get_active_charge_port() ||
 	      (charge_manager_get_active_charge_port() == CHARGE_PORT_NONE))) &&
