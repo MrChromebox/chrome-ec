@@ -139,6 +139,12 @@
 #define CONFIG_KEYBOARD_COL2_INVERTED
 #define CONFIG_KEYBOARD_KEYPAD
 #define CONFIG_KEYBOARD_PROTOCOL_8042
+/*
+ * EFS2 RO→RW (and AP warm reboot) can skip HOOK_CHIPSET_STARTUP. Init kblight
+ * on HOOK_INIT so PWM/RGB backlight still registers — same pattern as
+ * guybrush/mithrax/bluey. Only linked when CONFIG_KEYBOARD_BACKLIGHT is set.
+ */
+#define CONFIG_KBLIGHT_HOOK_INIT
 
 /* Thermal features */
 #define CONFIG_THROTTLE_AP
