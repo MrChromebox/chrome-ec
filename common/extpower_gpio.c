@@ -41,13 +41,7 @@ static void extpower_deferred(void)
 		/* Once unplugged, we need inrush protection until next boot. */
 		need_inrush_protection = 1;
 
-	hook_notify(HOOK_AC_CHANGE);
-
-	/* Forward notification to host */
-	if (extpower_presence)
-		host_set_single_event(EC_HOST_EVENT_AC_CONNECTED);
-	else
-		host_set_single_event(EC_HOST_EVENT_AC_DISCONNECTED);
+	extpower_handle_update(extpower_presence);
 }
 DECLARE_DEFERRED(extpower_deferred);
 

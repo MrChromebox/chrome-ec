@@ -28,4 +28,11 @@ void extpower_interrupt(enum gpio_signal signal);
  */
 int extpower_is_inrush_protection_needed(void);
 
+/**
+ * Routine to trigger actions based on external power state change.
+ *
+ * @param is_present	State of external power (1 = present, 0 = not present)
+ */
+void extpower_handle_update(int is_present);
+
 #endif  /* __CROS_EC_EXTPOWER_H */
