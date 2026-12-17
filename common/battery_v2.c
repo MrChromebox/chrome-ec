@@ -9,6 +9,7 @@
 #include "charge_state.h"
 #include "common.h"
 #include "console.h"
+#include "extpower.h"
 #include "hooks.h"
 #include "host_command.h"
 #include "math_util.h"
@@ -301,7 +302,8 @@ void update_dynamic_battery_info(void)
 
 	curr = charge_get_status();
 	tmp = 0;
-	if (curr->ac)
+	/* curr->ac was sampled before the safe-mode sleep. */
+	if (extpower_is_present())
 		tmp |= EC_BATT_FLAG_AC_PRESENT;
 
 	if (curr->batt.is_present == BP_YES) {
