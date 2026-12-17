@@ -870,7 +870,8 @@ static void update_dynamic_battery_info(void)
 	static int __bss_slow batt_present;
 
 	tmp = 0;
-	if (curr.ac)
+	/* curr.ac was sampled before the safe-mode sleep. */
+	if (extpower_is_present())
 		tmp |= EC_BATT_FLAG_AC_PRESENT;
 
 	if (curr.batt.is_present == BP_YES) {
@@ -1080,7 +1081,8 @@ static void update_dynamic_battery_info(void)
 		&battery_dynamic[BATT_IDX_MAIN];
 
 	tmp = 0;
-	if (curr.ac)
+	/* curr.ac was sampled before the safe-mode sleep. */
+	if (extpower_is_present())
 		tmp |= EC_BATT_FLAG_AC_PRESENT;
 
 	if (curr.batt.is_present == BP_YES) {
