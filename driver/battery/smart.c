@@ -510,9 +510,12 @@ void battery_get_params(struct batt_params *batt)
 
 #if defined(CONFIG_BATTERY_PRESENT_CUSTOM) || \
 	defined(CONFIG_BATTERY_PRESENT_GPIO)
-	/* Hardware can tell us for certain */
+	/*
+	 * Skip the reads only when there is no pack. BP_NOT_SURE is a pack
+	 * whose gauge is not answering yet, and it needs precharging.
+	 */
 	batt_new.is_present = battery_is_present();
-	if (batt_new.is_present != BP_YES) {
+	if (batt_new.is_present == BP_NO) {
 		batt->is_present = BP_NO;
 		batt->flags = BATT_FLAG_BAD_ANY;
 		return;

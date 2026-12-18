@@ -37,6 +37,10 @@ test_static int is_full;
 extern timestamp_t shutdown_target_time;
 bool battery_sustainer_enabled(void);
 
+/* sb_read() is test_mockable; anything not failed here goes to the mock. */
+test_static bool sb_reads_fail;
+test_static enum battery_present mock_batt_present = BP_YES;
+
 test_static void reset_mocks(void)
 {
 	mock_chipset_state = CHIPSET_STATE_ON;
@@ -44,6 +48,8 @@ test_static void reset_mocks(void)
 	override_voltage = override_current = override_usec = 0;
 	shutdown_target_time.val = 0ULL;
 	is_full = 0;
+	sb_reads_fail = false;
+	mock_batt_present = BP_YES;
 }
 
 int board_cut_off_battery(void)
@@ -135,17 +141,12 @@ test_static int wait_charging_state(void)
 	return state;
 }
 
-/* sb_read() is test_mockable; anything not failed here goes to the mock. */
-test_static bool sb_reads_fail;
-
 int sb_read(int cmd, int *param)
 {
 	if (sb_reads_fail)
 		return EC_ERROR_UNKNOWN;
 	return i2c_read16(I2C_PORT_BATTERY, BATTERY_ADDR_FLAGS, cmd, param);
 }
-
-test_static enum battery_present mock_batt_present = BP_YES;
 
 enum battery_present battery_is_present(void)
 {
@@ -1287,12 +1288,36 @@ test_static int test_removed_battery_reports_absent(void)
 	return EC_SUCCESS;
 }
 
+test_static int test_unresponsive_battery_gets_precharged(void)
+{
+	test_setup(1);
+	wait_charging_state();
+	TEST_ASSERT(charge_get_state() == ST_CHARGE);
+
+	/* Pack is connected, but its gauge does not answer. */
+	mock_batt_present = BP_NOT_SURE;
+	sb_reads_fail = true;
+	wait_charging_state();
+	wait_charging_state();
+	TEST_ASSERT(charge_get_state() == ST_PRECHARGE);
+
+	/* The gauge wakes up. */
+	mock_batt_present = BP_YES;
+	sb_reads_fail = false;
+	wait_charging_state();
+	wait_charging_state();
+	TEST_ASSERT(charge_get_state() == ST_CHARGE);
+
+	return EC_SUCCESS;
+}
+
 void run_test(int argc, const char **argv)
 {
 	RUN_TEST(test_charge_state);
 	RUN_TEST(test_static_read_failure_keeps_last_good);
 	RUN_TEST(test_static_read_failure_tracks_ac);
 	RUN_TEST(test_removed_battery_reports_absent);
+	RUN_TEST(test_unresponsive_battery_gets_precharged);
 	RUN_TEST(test_low_battery);
 	RUN_TEST(test_high_temp_battery);
 	RUN_TEST(test_cold_battery_with_ac);
