@@ -1287,12 +1287,36 @@ test_static int test_removed_battery_reports_absent(void)
 	return EC_SUCCESS;
 }
 
+test_static int test_unresponsive_battery_gets_precharged(void)
+{
+	test_setup(1);
+	wait_charging_state();
+	TEST_ASSERT(charge_get_state() == ST_CHARGE);
+
+	/* Pack is connected, but its gauge does not answer. */
+	mock_batt_present = BP_NOT_SURE;
+	sb_reads_fail = true;
+	wait_charging_state();
+	wait_charging_state();
+	TEST_ASSERT(charge_get_state() == ST_PRECHARGE);
+
+	/* The gauge wakes up. */
+	mock_batt_present = BP_YES;
+	sb_reads_fail = false;
+	wait_charging_state();
+	wait_charging_state();
+	TEST_ASSERT(charge_get_state() == ST_CHARGE);
+
+	return EC_SUCCESS;
+}
+
 void run_test(int argc, const char **argv)
 {
 	RUN_TEST(test_charge_state);
 	RUN_TEST(test_static_read_failure_keeps_last_good);
 	RUN_TEST(test_static_read_failure_tracks_ac);
 	RUN_TEST(test_removed_battery_reports_absent);
+	RUN_TEST(test_unresponsive_battery_gets_precharged);
 	RUN_TEST(test_low_battery);
 	RUN_TEST(test_high_temp_battery);
 	RUN_TEST(test_cold_battery_with_ac);
